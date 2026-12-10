@@ -72,6 +72,12 @@
   .photo small { display: block; color: var(--hint); font-size: 12px; margin-bottom: 4px; }
   .strip { display: flex; gap: 6px; }
   .strip img { flex: 1 1 0; min-width: 0; width: 100%; height: auto; border-radius: 10px; cursor: zoom-in; display: block; }
+  .guests { margin-top: 8px; }
+  .guests small { display: block; color: var(--hint); font-size: 12px; margin-bottom: 4px; }
+  .guests .row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .guests figure { margin: 0; flex: 0 0 auto; }
+  .guests img { height: 120px; width: auto; border-radius: 10px; cursor: zoom-in; display: block; }
+  .guests figcaption { font-size: 11px; color: var(--hint); margin-top: 2px; text-align: center; }
   #lightbox { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; }
   #lightbox.open { display: flex; }
   #lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -168,6 +174,14 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
+// фото гостей («Повтори кадр» в боте) — одобренные владельцем
+const BOT_API = "https://moskva-na-repite-bot.moskva-na-repite-bot.workers.dev";
+let galleryReq = null;
+function loadGallery() {
+  galleryReq ||= fetch(BOT_API + "/api/gallery").then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  return galleryReq;
+}
+
 function renderCard(i) {
   const s = STOPS[i], n = pad(s.id), card = $("card");
   card.innerHTML = "";
@@ -197,6 +211,21 @@ function renderCard(i) {
     strip.append(img);
   });
   const photo = el("div", { class: "photo" }, el("small", {}, "📷 Как это место выглядит в жизни"), strip);
+  const guests = el("div", { class: "guests", hidden: "" });
+  loadGallery().then(g => {
+    const list = (g && g[s.id]) || [];
+    if (!list.length || STOPS[current] !== s) return;
+    const row = el("div", { class: "row" });
+    for (const p of list) {
+      const img = el("img", { alt: "Фото гостя: " + p.name, loading: "lazy" });
+      img.addEventListener("click", () => openPhoto(img.src));
+      img.addEventListener("error", () => img.parentNode && img.parentNode.remove());
+      img.src = BOT_API + "/api/shot/" + p.id + ".jpg";
+      row.append(el("figure", {}, img, el("figcaption", {}, p.name)));
+    }
+    guests.append(el("small", {}, "📸 Гости повторили кадр"), row);
+    guests.removeAttribute("hidden");
+  });
 
   card.append(
     el("div", { class: "grab" }),
@@ -211,6 +240,7 @@ function renderCard(i) {
     el("div", { class: "clipline" }, "🎬 " + s.clip.artist + " — «" + s.clip.song + "»"),
     media,
     photo,
+    guests,
     el("p", { class: "text" }, s.text),
     el("div", { class: "fact" }, el("b", {}, "Интересно: "), s.fact),
     el("div", { class: "nav" },
