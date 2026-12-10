@@ -65,13 +65,13 @@
   .media video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
   .media .placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #bbb; font-size: 14px; text-align: center; padding: 20px; background: #1d1d24; }
-  .photo { border-radius: 12px; overflow: hidden; }
-  .photo img:first-child { margin-top: 0 !important; }
-  .tabs { display: flex; gap: 6px; margin: 0 0 8px; }
-  .tab { flex: 1; background: var(--soft); color: var(--text); border-radius: 10px; padding: 8px 0; font-weight: 600; font-size: 14px; }
-  .tab.on { background: var(--accent); color: var(--accent-text); }
-  .photo img { width: 100%; display: block; }
-  .photo small { display: block; color: var(--hint); font-size: 12px; margin-top: 3px; }
+  .photo { margin-top: 8px; }
+  .photo small { display: block; color: var(--hint); font-size: 12px; margin-bottom: 4px; }
+  .strip { display: flex; gap: 6px; }
+  .strip img { flex: 1; min-width: 0; height: 96px; object-fit: cover; border-radius: 10px; cursor: zoom-in; display: block; }
+  #lightbox { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .text { margin: 12px 0 8px; }
   .fact { background: var(--soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
   .fact b { color: var(--accent); }
@@ -121,6 +121,7 @@
 <div id="card"></div>
 <div id="list"></div>
 <div id="toast"></div>
+<div id="lightbox"><img alt=""></div>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ?window.Telegram.WebApp : null;
@@ -181,27 +182,16 @@ function renderCard(i) {
   });
   media.append(video);
 
-  const photo = el("div", { class: "photo" });
+  // фото места — полоской сразу под клипом; нажатие открывает фото на весь экран
+  const strip = el("div", { class: "strip" });
   ["", "_2", "_3"].forEach(suffix => {
-    const img = el("img", { alt: s.name, loading: "lazy", style: "margin-top:6px;border-radius:12px" });
-    img.addEventListener("error", () => img.remove());
+    const img = el("img", { alt: s.name, loading: "lazy" });
+    img.addEventListener("error", () => { img.remove(); if (!strip.querySelector("img")) photo.remove(); });
+    img.addEventListener("click", () => openPhoto(img.src));
     img.src = "photos/" + n + suffix + ".jpg";
-    photo.append(img);
+    strip.append(img);
   });
-  photo.append(el("small", {}, "Как это место выглядит в жизни"));
-  photo.style.display = "none";
-
-  // вкладки «Клип / Фото места» — чтобы фото было видно сразу, без прокрутки
-  const tabClip = el("button", { class: "tab on" }, "🎬 Клип");
-  const tabPhoto = el("button", { class: "tab" }, "📷 Фото места");
-  const showTab = clip => {
-    tabClip.classList.toggle("on", clip); tabPhoto.classList.toggle("on", !clip);
-    media.style.display = clip ? "" : "none"; photo.style.display = clip ? "none" : "";
-    if (!clip) media.querySelectorAll("video").forEach(v => v.pause());
-  };
-  tabClip.onclick = () => showTab(true);
-  tabPhoto.onclick = () => showTab(false);
-  const tabs = el("div", { class: "tabs" }, tabClip, tabPhoto);
+  const photo = el("div", { class: "photo" }, el("small", {}, "📷 Как это место выглядит в жизни"), strip);
 
   card.append(
     el("div", { class: "grab" }),
@@ -211,7 +201,6 @@ function renderCard(i) {
       el("button", { class: "close", "aria-label": "Закрыть", onclick: closeCard }, "✕")
     ),
     el("div", { class: "clipline" }, "🎬 " + s.clip.artist + " — «" + s.clip.song + "»"),
-    tabs,
     media,
     photo,
     el("p", { class: "text" }, s.text),
@@ -239,6 +228,13 @@ function openStop(i) {
   const pt = map.project([STOPS[i].lat, STOPS[i].lng], zoom).add([0, offset]);
   map.flyTo(map.unproject(pt, zoom), zoom, { duration: 0.6 });
   if (tg) { tg.BackButton.show(); tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); }
+}
+
+function openPhoto(src) {
+  const lb = $("lightbox");
+  lb.querySelector("img").src = src;
+  lb.classList.add("open");
+  lb.onclick = () => lb.classList.remove("open");
 }
 
 function closeCard() {
