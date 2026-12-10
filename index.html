@@ -50,8 +50,11 @@
   /* bottom card */
   #card { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; background: var(--bg);
     border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.2); height: calc(100% - 150px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    transform: translateY(105%); transition: transform .25s ease; padding: 6px 14px calc(14px + env(safe-area-inset-bottom)); }
+    transform: translateY(105%); transition: transform .25s ease, height .25s ease, border-radius .25s; padding: 6px 14px calc(14px + env(safe-area-inset-bottom)); }
   #card.open { transform: none; }
+  #card.full { height: 100%; border-radius: 0; padding-top: max(6px, env(safe-area-inset-top)); }
+  .head .ctl { display: flex; gap: 6px; margin-left: auto; flex: none; }
+  .head .ctl .close { margin-left: 0; }
   body.carded #top { display: none; }
   .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--hint); opacity: .4; margin: 4px auto 10px; }
   .head { display: flex; gap: 10px; align-items: flex-start; }
@@ -200,7 +203,10 @@ function renderCard(i) {
     el("div", { class: "head" },
       el("div", { class: "num" }, String(s.id)),
       el("div", {}, el("h2", {}, s.name), el("div", { class: "addr" }, s.address)),
-      el("button", { class: "close", "aria-label": "Закрыть", onclick: closeCard }, "✕")
+      el("div", { class: "ctl" },
+        el("button", { class: "close", id: "fullBtn", "aria-label": "На весь экран", onclick: () => setFull(!$("card").classList.contains("full")) },
+          $("card").classList.contains("full") ? "🗺" : "⤢"),
+        el("button", { class: "close", "aria-label": "Закрыть", onclick: closeCard }, "✕"))
     ),
     el("div", { class: "clipline" }, "🎬 " + s.clip.artist + " — «" + s.clip.song + "»"),
     media,
@@ -214,6 +220,8 @@ function renderCard(i) {
     )
   );
   card.scrollTop = 0;
+  // начали листать текст — карточка сама раскрывается на весь экран
+  card.onscroll = () => { if (card.scrollTop > 40 && !card.classList.contains("full")) setFull(true); };
 }
 
 function openStop(i) {
@@ -239,9 +247,16 @@ function openPhoto(src) {
   lb.onclick = () => lb.classList.remove("open");
 }
 
+function setFull(on) {
+  $("card").classList.toggle("full", on);
+  const b = $("fullBtn");
+  if (b) { b.textContent = on ? "🗺" : "⤢"; b.setAttribute("aria-label", on ? "Показать карту" : "На весь экран"); }
+}
+
 function closeCard() {
   $("card").classList.remove("open");
   document.body.classList.remove("carded");
+  $("card").classList.remove("full");
   $("card").querySelectorAll("video").forEach(v => v.pause());
   if (current >= 0) markers[current].getElement()?.firstChild?.classList.remove("active");
   current = -1;
